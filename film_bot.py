@@ -1,52 +1,15 @@
 
 
-
 import telebot
-import random
 from telebot.types import ReplyKeyboardMarkup, KeyboardButton
+from database import create_database, get_all_genres, get_random_film, get_random_film_by_genre
 
 TOKEN = "8718609584:AAG9tjndbay8CNFbyp-rin5MtwQApeSv7pI"
 
 bot = telebot.TeleBot(TOKEN)
 
-films = {
-    "comedy": [
-        {"title": "Home Alone", "year": 1990, "rating": 7.7, "desc": "Funny family Christmas movie."},
-        {"title": "The Hangover", "year": 2009, "rating": 7.7, "desc": "Comedy about crazy friends in Las Vegas."},
-        {"title": "The Mask", "year": 1994, "rating": 6.9, "desc": "A man finds a magical mask."},
-        {"title": "Superbad", "year": 2007, "rating": 7.6, "desc": "Teen comedy about friendship."}
-    ],
-    "action": [
-        {"title": "John Wick", "year": 2014, "rating": 7.4, "desc": "Stylish action movie about revenge."},
-        {"title": "The Dark Knight", "year": 2008, "rating": 9.0, "desc": "Batman faces the Joker."},
-        {"title": "Mad Max: Fury Road", "year": 2015, "rating": 8.1, "desc": "Fast desert action movie."},
-        {"title": "Gladiator", "year": 2000, "rating": 8.5, "desc": "A Roman general seeks revenge."}
-    ],
-    "horror": [
-        {"title": "The Conjuring", "year": 2013, "rating": 7.5, "desc": "Paranormal horror based on true events."},
-        {"title": "It", "year": 2017, "rating": 7.3, "desc": "A scary clown terrorizes children."},
-        {"title": "Insidious", "year": 2010, "rating": 6.8, "desc": "A family faces supernatural events."},
-        {"title": "A Quiet Place", "year": 2018, "rating": 7.5, "desc": "People survive in silence from monsters."}
-    ],
-    "drama": [
-        {"title": "Joker", "year": 2019, "rating": 8.4, "desc": "Psychological drama about Arthur Fleck."},
-        {"title": "Forrest Gump", "year": 1994, "rating": 8.8, "desc": "Life story of a kind and simple man."},
-        {"title": "The Green Mile", "year": 1999, "rating": 8.6, "desc": "Emotional prison drama."},
-        {"title": "Fight Club", "year": 1999, "rating": 8.8, "desc": "Dark drama about identity and society."}
-    ],
-    "sci-fi": [
-        {"title": "Interstellar", "year": 2014, "rating": 8.7, "desc": "Space journey to save humanity."},
-        {"title": "Inception", "year": 2010, "rating": 8.8, "desc": "Dreams inside dreams."},
-        {"title": "The Matrix", "year": 1999, "rating": 8.7, "desc": "Reality is not what it seems."},
-        {"title": "Avatar", "year": 2009, "rating": 7.9, "desc": "Adventure on planet Pandora."}
-    ],
-    "romance": [
-        {"title": "Titanic", "year": 1997, "rating": 7.9, "desc": "Romantic tragedy on the Titanic."},
-        {"title": "La La Land", "year": 2016, "rating": 8.0, "desc": "Love story with music and dreams."},
-        {"title": "The Notebook", "year": 2004, "rating": 7.8, "desc": "Classic romantic drama."},
-        {"title": "Me Before You", "year": 2016, "rating": 7.4, "desc": "Touching romantic story."}
-    ]
-}
+create_database()
+
 
 def keyboard():
     markup = ReplyKeyboardMarkup(resize_keyboard=True)
@@ -56,14 +19,42 @@ def keyboard():
     markup.row(KeyboardButton("random movie"), KeyboardButton("all genres"))
     return markup
 
-def film_message(film, genre):
+
+def film_message(film):
+    genre = film[0]
+    title = film[1]
+    year = film[2]
+    rating = film[3]
+    description = film[4]
+
     return (
-        f"🎬 <b>{film['title']}</b>\n\n"
+        f"🎬 <b>{title}</b>\n\n"
         f"🎭 Genre: {genre}\n"
-        f"📅 Year: {film['year']}\n"
-        f"⭐ Rating: {film['rating']}/10\n"
-        f"📝 Description: {film['desc']}"
+        f"📅 Year: {year}\n"
+        f"⭐ Rating: {rating}/10\n"
+        f"📝 Description: {description}"
     )
+
+
+def send_film(chat_id, film):
+    image = film[5]
+
+    try:
+        bot.send_photo(
+            chat_id,
+            image,
+            caption=film_message(film),
+            parse_mode="HTML",
+            reply_markup=keyboard()
+        )
+    except:
+        bot.send_message(
+            chat_id,
+            film_message(film),
+            parse_mode="HTML",
+            reply_markup=keyboard()
+        )
+
 
 @bot.message_handler(commands=["start"])
 def start(message):
@@ -75,6 +66,7 @@ def start(message):
         parse_mode="HTML",
         reply_markup=keyboard()
     )
+
 
 @bot.message_handler(commands=["help"])
 def help_command(message):
@@ -88,41 +80,52 @@ def help_command(message):
         reply_markup=keyboard()
     )
 
+
 @bot.message_handler(func=lambda message: True)
 def answer(message):
-    text = message.text.lower()
-
-    if text == "all genres":
+    if message.text is None:
         bot.send_message(
             message.chat.id,
-            "🎭 Available genres:\n\n"
-            "comedy\n"
-            "action\n"
-            "horror\n"
-            "drama\n"
-            "sci-fi\n"
-            "romance",
+            "❌ Please send text or choose a button.",
+            reply_markup=keyboard()
+        )
+        return
+
+    text = message.text.lower()
+    genres = get_all_genres()
+
+    if text == "all genres":
+        genres_text = "\n".join(genres)
+
+        bot.send_message(
+            message.chat.id,
+            "🎭 Available genres:\n\n" + genres_text,
             reply_markup=keyboard()
         )
 
     elif text == "random movie":
-        genre = random.choice(list(films.keys()))
-        film = random.choice(films[genre])
-        bot.send_message(
-            message.chat.id,
-            film_message(film, genre),
-            parse_mode="HTML",
-            reply_markup=keyboard()
-        )
+        film = get_random_film()
 
-    elif text in films:
-        film = random.choice(films[text])
-        bot.send_message(
-            message.chat.id,
-            film_message(film, text),
-            parse_mode="HTML",
-            reply_markup=keyboard()
-        )
+        if film:
+            send_film(message.chat.id, film)
+        else:
+            bot.send_message(
+                message.chat.id,
+                "No films found.",
+                reply_markup=keyboard()
+            )
+
+    elif text in genres:
+        film = get_random_film_by_genre(text)
+
+        if film:
+            send_film(message.chat.id, film)
+        else:
+            bot.send_message(
+                message.chat.id,
+                "No films found in this genre.",
+                reply_markup=keyboard()
+            )
 
     else:
         bot.send_message(
@@ -132,5 +135,11 @@ def answer(message):
             reply_markup=keyboard()
         )
 
+
 print("Bot is running...")
-bot.polling()
+
+try:
+    bot.polling(non_stop=True)
+except Exception as error:
+    print("ERROR:", error)
+    input("Press Enter to close...")
