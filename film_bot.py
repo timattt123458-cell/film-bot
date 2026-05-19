@@ -1,5 +1,3 @@
-
-
 import telebot
 from telebot.types import ReplyKeyboardMarkup, KeyboardButton
 from database import create_database, get_all_genres, get_random_film, get_random_film_by_genre
